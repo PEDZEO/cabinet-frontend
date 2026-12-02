@@ -36,6 +36,43 @@ html .ultima-shell.ultima-sub-info [data-testid='ultima-traffic-top-up'] {
   gap: 18px;
 }
 
+.ultima-sub-info .dedicated-store-card {
+  border-color: var(--ultima-sub-info-line);
+  color: var(--ultima-color-secondary-text);
+  background: var(--ultima-color-surface);
+}
+
+.ultima-sub-info .dedicated-store-card[data-active='true'] {
+  border-color: color-mix(in srgb, var(--ultima-color-primary) 40%, var(--ultima-color-surface));
+  background: radial-gradient(
+    ellipse at top right,
+    color-mix(in srgb, var(--ultima-color-primary) 14%, var(--ultima-color-surface)),
+    var(--ultima-color-surface) 68%
+  );
+}
+
+.ultima-sub-info .dedicated-store-card :is(h2, h3, p, li) {
+  color: var(--ultima-color-secondary-text);
+}
+
+.ultima-sub-info .dedicated-store-card :is(svg, [data-private-status]) {
+  color: var(--ultima-color-primary);
+}
+
+.ultima-sub-info .dedicated-store-card :is([data-private-status], [data-private-hosts] li) {
+  border-color: var(--ultima-sub-info-line);
+  background: var(--ultima-sub-info-soft);
+}
+
+.ultima-sub-info .dedicated-store-card [data-private-action] {
+  color: var(--ultima-color-primary-text);
+  background-color: var(--ultima-color-primary);
+}
+
+.ultima-sub-info .dedicated-store-card [role='alert'] {
+  color: var(--ultima-color-danger, #fca5a5);
+}
+
 .ultima-sub-info-desktop-content {
   display: grid;
   min-width: 0;

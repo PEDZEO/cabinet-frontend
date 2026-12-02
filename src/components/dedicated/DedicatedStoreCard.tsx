@@ -74,9 +74,10 @@ export function DedicatedStoreCard() {
     <section
       className={
         active
-          ? 'min-w-0 space-y-4 rounded-2xl border border-accent-500/30 bg-gradient-to-br from-accent-500/10 via-dark-800 to-dark-900 p-4 text-dark-100 sm:p-5'
-          : 'min-w-0 space-y-3 rounded-2xl border border-dark-700 bg-dark-800 p-4 text-dark-100'
+          ? 'dedicated-store-card min-w-0 space-y-4 rounded-2xl border border-accent-500/30 bg-dark-800 p-4 text-dark-100 sm:p-5'
+          : 'dedicated-store-card min-w-0 space-y-3 rounded-2xl border border-dark-700 bg-dark-800 p-4 text-dark-100'
       }
+      data-active={active || undefined}
       data-testid="dedicated-server-store"
     >
       <header className="flex flex-wrap items-center justify-between gap-2">
@@ -92,6 +93,7 @@ export function DedicatedStoreCard() {
                 : 'rounded-full bg-dark-700 px-2.5 py-1 text-xs font-medium text-dark-200'
             }
             role="status"
+            data-private-status
           >
             {t(`dedicatedServers.status.${lease.status}`)}
           </span>
@@ -115,7 +117,11 @@ export function DedicatedStoreCard() {
             </p>
           )}
           {occupied && lease.server.host_names.length > 0 && (
-            <ul className="flex flex-wrap gap-2" aria-label={t('dedicatedServers.includedHosts')}>
+            <ul
+              className="flex flex-wrap gap-2"
+              aria-label={t('dedicatedServers.includedHosts')}
+              data-private-hosts
+            >
               {lease.server.host_names.map((name, index) => (
                 <li
                   key={`${index}:${name}`}
@@ -141,6 +147,7 @@ export function DedicatedStoreCard() {
               <button
                 type="button"
                 className="min-h-11 rounded-lg bg-accent-500 px-4 text-white disabled:opacity-50"
+                data-private-action
                 disabled={renew.isPending || data.balance_kopeks < confirmRenew.price}
                 onClick={() =>
                   renew.mutate({
@@ -165,6 +172,7 @@ export function DedicatedStoreCard() {
             <button
               type="button"
               className="min-h-11 rounded-xl bg-accent-600 px-4 text-sm font-semibold text-white disabled:opacity-50"
+              data-private-action
               disabled={data.balance_kopeks < lease.renewal_price_kopeks}
               onClick={() => {
                 if (userId === undefined || lease.renewal_price_kopeks === null) return;
@@ -210,6 +218,7 @@ export function DedicatedStoreCard() {
                     !data.eligible || data.balance_kopeks < stock.price_kopeks || purchase.isPending
                   }
                   className="min-h-11 rounded-lg bg-accent-500 px-4 font-medium text-white disabled:opacity-50"
+                  data-private-action
                   onClick={() => {
                     if (userId === undefined) return;
                     purchase.reset();
@@ -235,6 +244,7 @@ export function DedicatedStoreCard() {
                 <button
                   type="button"
                   className="min-h-11 rounded-lg bg-accent-500 px-4 text-white disabled:opacity-50"
+                  data-private-action
                   disabled={purchase.isPending || !data.eligible}
                   onClick={() =>
                     purchase.mutate({

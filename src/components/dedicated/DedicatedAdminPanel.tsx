@@ -31,7 +31,7 @@ function StockForm({
   const selected = hosts.filter((host) => inbounds.includes(host.inbound));
   const valid =
     (stock || (selected.length > 0 && selected.length <= 32)) &&
-    name.trim().length >= 2 &&
+    (name.trim().length === 0 || name.trim().length >= 2) &&
     kopeks !== null;
   const save = useMutation({
     mutationFn: dedicatedServersApi.saveStock,
@@ -52,7 +52,7 @@ function StockForm({
         event.preventDefault();
         if (valid && kopeks !== null && !save.isPending) {
           save.mutate({
-            name: name.trim(),
+            ...(name.trim() ? { name: name.trim() } : {}),
             ...(stock ? { id: stock.id } : { host_ids: selected.map((host) => host.id) }),
             price_kopeks: kopeks,
             enabled,
@@ -70,8 +70,7 @@ function StockForm({
       <label className="text-sm">
         {t('dedicatedServers.nameField')}
         <input
-          required
-          minLength={2}
+          placeholder={t('dedicatedServers.autoName')}
           maxLength={120}
           value={name}
           onChange={(event) => setName(event.target.value)}

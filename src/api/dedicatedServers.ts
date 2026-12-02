@@ -72,9 +72,10 @@ export const dedicatedServersApi = {
     return (await apiClient.get<PrivateHostOption[]>(`${adminPath}/hosts`)).data;
   },
   async saveStock(
-    payload: Pick<AdminPrivateStock, 'name' | 'price_kopeks' | 'enabled'> & {
+    payload: Pick<AdminPrivateStock, 'price_kopeks' | 'enabled'> & {
       id?: number;
       host_ids?: string[];
+      name?: string;
     },
   ) {
     return (await apiClient.put<AdminPrivateStock>(`${adminPath}/stock`, payload)).data;
