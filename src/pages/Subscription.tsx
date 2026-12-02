@@ -5,6 +5,7 @@ import { useLocation, useNavigate } from 'react-router';
 import { AxiosError } from 'axios';
 import { subscriptionApi } from '../api/subscription';
 import { promoApi } from '../api/promo';
+import { DedicatedStoreCard } from '../components/dedicated/DedicatedStoreCard';
 import TrafficProgressBar from '../components/dashboard/TrafficProgressBar';
 import { TrafficPurchaseTimer } from '../components/subscription/TrafficPurchaseTimer';
 import { useTrafficZone } from '../hooks/useTrafficZone';
@@ -683,6 +684,7 @@ function FullSubscription() {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold text-dark-50 sm:text-3xl">{t('subscription.title')}</h1>
+      <DedicatedStoreCard />
 
       {/* Current Subscription */}
       {subscription ? (

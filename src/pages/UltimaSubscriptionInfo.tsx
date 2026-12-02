@@ -16,6 +16,7 @@ import { balanceApi } from '@/api/balance';
 import { infoApi } from '@/api/info';
 import { subscriptionApi } from '@/api/subscription';
 import { ticketsApi } from '@/api/tickets';
+import { DedicatedStoreCard } from '@/components/dedicated/DedicatedStoreCard';
 import {
   UltimaDesktopPanel,
   UltimaDesktopSectionLayout,
@@ -615,6 +616,7 @@ export function UltimaSubscriptionInfo() {
               <div className="ultima-sub-info-column">
                 {trafficSection}
                 {topUpSection}
+                <DedicatedStoreCard />
               </div>
               <div className="ultima-sub-info-column">
                 <section className="ultima-sub-info-section ultima-sub-info-details">
@@ -713,6 +715,7 @@ export function UltimaSubscriptionInfo() {
 
               {trafficSection}
               {topUpSection}
+              <DedicatedStoreCard />
               {linkSection}
             </div>
           )}

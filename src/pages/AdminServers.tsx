@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { serversApi, ServerListItem } from '../api/servers';
 import { SyncIcon, EditIcon, CheckIcon, XIcon, UsersIcon, GiftIcon } from '../components/icons';
 import { usePlatform } from '../platform/hooks/usePlatform';
+import { DedicatedAdminPanel } from '../components/dedicated/DedicatedAdminPanel';
 
 // BackIcon
 const BackIcon = () => (
@@ -117,6 +118,7 @@ export default function AdminServers() {
         </button>
       </div>
 
+      <DedicatedAdminPanel />
       {/* Servers List */}
       {isLoading ? (
         <div className="flex items-center justify-center py-12">
