@@ -1,6 +1,8 @@
 {
   "dedicatedServers": {
     "title": "Private servers",
+    "ownedTitle": "Your private server",
+    "includedHosts": "Hosts included with your server",
     "adminTitle": "Private server inventory",
     "adminHint": "Select one or more hosts. An isolated squad will be created automatically if needed.",
     "nameField": "Store name",
@@ -23,7 +25,7 @@
     "changeError": "Could not complete the action. Please try again.",
     "status": {
       "pending": "Setting up access…",
-      "active": "My private server",
+      "active": "Active",
       "revoking": "Removing private access…",
       "refunded": "Access could not be issued. The amount was refunded.",
       "expired": "Private access has expired."

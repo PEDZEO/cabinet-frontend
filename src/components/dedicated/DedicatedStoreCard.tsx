@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { CalendarDays, HardDrive, LockKeyhole } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
   dedicatedErrorKey,
@@ -49,7 +50,12 @@ export function DedicatedStoreCard() {
   });
   const renew = useMutation({
     mutationFn: dedicatedServersApi.renew,
-    onSuccess: () => setRenewal(undefined),
+    onSuccess: (lease) => {
+      client.setQueryData(queryKey, (previous: typeof data) =>
+        previous?.lease?.id === lease.id ? { ...previous, lease } : previous,
+      );
+      setRenewal(undefined);
+    },
     onSettled: async () => {
       await client.invalidateQueries({ queryKey });
       await client.invalidateQueries({ queryKey: ['balance'] });
@@ -62,31 +68,70 @@ export function DedicatedStoreCard() {
   const confirmRenew =
     renewal?.userId === userId && renewal?.leaseId === lease?.id ? renewal : undefined;
   const money = (kopeks: number) => formatDedicatedPrice(kopeks, i18n.language);
+  const active = lease?.status === 'active';
+  const expiry = active && lease.expires_at ? new Date(lease.expires_at) : null;
   return (
     <section
-      className="min-w-0 space-y-3 rounded-xl border border-dark-700 bg-dark-800 p-4 text-dark-100"
+      className={
+        active
+          ? 'min-w-0 space-y-4 rounded-2xl border border-accent-500/30 bg-gradient-to-br from-accent-500/10 via-dark-800 to-dark-900 p-4 text-dark-100 sm:p-5'
+          : 'min-w-0 space-y-3 rounded-2xl border border-dark-700 bg-dark-800 p-4 text-dark-100'
+      }
       data-testid="dedicated-server-store"
     >
-      <h2 className="text-lg font-semibold">{t('dedicatedServers.title')}</h2>
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="flex items-center gap-2 text-sm font-semibold text-dark-200">
+          <LockKeyhole className="h-4 w-4 shrink-0 text-accent-400" aria-hidden="true" />
+          {t(occupied ? 'dedicatedServers.ownedTitle' : 'dedicatedServers.title')}
+        </h2>
+        {lease && (
+          <span
+            className={
+              active
+                ? 'rounded-full bg-accent-500/15 px-2.5 py-1 text-xs font-semibold text-accent-300'
+                : 'rounded-full bg-dark-700 px-2.5 py-1 text-xs font-medium text-dark-200'
+            }
+            role="status"
+          >
+            {t(`dedicatedServers.status.${lease.status}`)}
+          </span>
+        )}
+      </header>
       {lease && (
-        <div className="space-y-1 break-words text-sm" aria-live="polite">
-          <h3 className="font-semibold">{lease.server.name}</h3>
-          <p>{t(`dedicatedServers.status.${lease.status}`)}</p>
-          {occupied && <p>{lease.server.host_names.join(' · ')}</p>}
-          {lease.status === 'active' && lease.expires_at && (
-            <p>
-              {t('dedicatedServers.expires', {
-                date: new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' }).format(
-                  new Date(lease.expires_at),
-                ),
-              })}
+        <div className="space-y-3">
+          <h3 className="break-words text-xl font-bold leading-tight text-dark-50">
+            {lease.server.name}
+          </h3>
+          {expiry && lease.expires_at && (
+            <p className="flex items-center gap-2 text-sm text-dark-200" aria-live="polite">
+              <CalendarDays className="h-4 w-4 shrink-0 text-accent-400" aria-hidden="true" />
+              <time dateTime={lease.expires_at}>
+                {t('dedicatedServers.expires', {
+                  date: new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' }).format(
+                    expiry,
+                  ),
+                })}
+              </time>
             </p>
+          )}
+          {occupied && lease.server.host_names.length > 0 && (
+            <ul className="flex flex-wrap gap-2" aria-label={t('dedicatedServers.includedHosts')}>
+              {lease.server.host_names.map((name, index) => (
+                <li
+                  key={`${index}:${name}`}
+                  className="flex min-w-0 items-center gap-1.5 rounded-lg border border-dark-600 bg-dark-900/50 px-2.5 py-1.5 text-xs text-dark-200"
+                >
+                  <HardDrive className="h-3.5 w-3.5 shrink-0 text-accent-400" aria-hidden="true" />
+                  <span className="min-w-0 break-words">{name}</span>
+                </li>
+              ))}
+            </ul>
           )}
         </div>
       )}
       {lease?.status === 'active' && lease.renewal_price_kopeks !== null && (
-        <div className="space-y-2 rounded-lg border border-dark-600 p-3">
-          <p className="text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-dark-600 pt-3">
+          <p className="text-sm text-dark-200">
             {t('dedicatedServers.renewPrice', {
               price: money(confirmRenew?.price ?? lease.renewal_price_kopeks),
             })}
@@ -119,7 +164,7 @@ export function DedicatedStoreCard() {
           ) : (
             <button
               type="button"
-              className="min-h-11 rounded-lg bg-accent-500 px-4 text-white disabled:opacity-50"
+              className="min-h-11 rounded-xl bg-accent-600 px-4 text-sm font-semibold text-white disabled:opacity-50"
               disabled={data.balance_kopeks < lease.renewal_price_kopeks}
               onClick={() => {
                 if (userId === undefined || lease.renewal_price_kopeks === null) return;
