@@ -607,7 +607,10 @@ export function UltimaSubscriptionInfo() {
           bottomNav={bottomNav}
         >
           {!hasSubscription ? (
-            emptyState
+            <div className="ultima-sub-info-column">
+              {emptyState}
+              <DedicatedStoreCard />
+            </div>
           ) : (
             <div
               data-testid="ultima-subscription-info-page"
@@ -663,7 +666,10 @@ export function UltimaSubscriptionInfo() {
       <div className="ultima-shell-inner ultima-shell-mobile-docked lg:max-w-[960px]">
         <section className="flex min-h-0 flex-1 flex-col pt-[clamp(8px,2vh,16px)]">
           {!hasSubscription ? (
-            emptyState
+            <div className="ultima-scrollbar ultima-sub-info-mobile-content min-h-0 flex-1 overflow-y-auto pb-3 pr-1">
+              {emptyState}
+              <DedicatedStoreCard />
+            </div>
           ) : (
             <div
               data-testid="ultima-subscription-info-page"

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarDays, HardDrive, LockKeyhole } from 'lucide-react';
+import { CalendarDays, ChevronDown, HardDrive, LockKeyhole, Wallet } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
   dedicatedErrorKey,
@@ -9,6 +9,20 @@ import {
   type PrivateStock,
 } from '@/api/dedicatedServers';
 import { useAuthStore } from '@/store/auth';
+
+function PrivateHosts({ names }: { names: string[] }) {
+  const { t } = useTranslation();
+  return (
+    <ul className="flex flex-col gap-1.5" aria-label={t('dedicatedServers.includedHosts')}>
+      {names.map((name, index) => (
+        <li key={`${index}:${name}`} className="flex min-w-0 items-start gap-2 text-sm">
+          <HardDrive className="mt-0.5 h-4 w-4 shrink-0 text-accent-400" aria-hidden="true" />
+          <span className="min-w-0 break-words">{name}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 export function DedicatedStoreCard() {
   const { t, i18n } = useTranslation();
@@ -69,6 +83,7 @@ export function DedicatedStoreCard() {
     renewal?.userId === userId && renewal?.leaseId === lease?.id ? renewal : undefined;
   const money = (kopeks: number) => formatDedicatedPrice(kopeks, i18n.language);
   const active = lease?.status === 'active';
+  const paused = active && !data.eligible;
   const expiry = active && lease.expires_at ? new Date(lease.expires_at) : null;
   return (
     <section
@@ -77,12 +92,12 @@ export function DedicatedStoreCard() {
           ? 'dedicated-store-card min-w-0 space-y-4 rounded-2xl border border-accent-500/30 bg-dark-800 p-4 text-dark-100 sm:p-5'
           : 'dedicated-store-card min-w-0 space-y-3 rounded-2xl border border-dark-700 bg-dark-800 p-4 text-dark-100'
       }
-      data-active={active || undefined}
+      data-active={(active && !paused) || undefined}
       data-testid="dedicated-server-store"
     >
       <header className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-dark-200">
-          <LockKeyhole className="h-4 w-4 shrink-0 text-accent-400" aria-hidden="true" />
+        <h2 className="flex items-center gap-2 text-lg font-semibold text-dark-100">
+          <LockKeyhole className="h-5 w-5 shrink-0 text-accent-400" aria-hidden="true" />
           {t(occupied ? 'dedicatedServers.ownedTitle' : 'dedicatedServers.title')}
         </h2>
         {lease && (
@@ -94,11 +109,19 @@ export function DedicatedStoreCard() {
             }
             role="status"
             data-private-status
+            data-private-paused={paused || undefined}
           >
-            {t(`dedicatedServers.status.${lease.status}`)}
+            {t(
+              paused ? 'dedicatedServers.status.paused' : `dedicatedServers.status.${lease.status}`,
+            )}
           </span>
         )}
       </header>
+      {paused && (
+        <p className="rounded-lg border border-dark-600 px-3 py-2 text-sm">
+          {t('dedicatedServers.pausedNotice')}
+        </p>
+      )}
       {lease && (
         <div className="space-y-3">
           <h3 className="break-words text-xl font-bold leading-tight text-dark-50">
@@ -117,21 +140,7 @@ export function DedicatedStoreCard() {
             </p>
           )}
           {occupied && lease.server.host_names.length > 0 && (
-            <ul
-              className="flex flex-wrap gap-2"
-              aria-label={t('dedicatedServers.includedHosts')}
-              data-private-hosts
-            >
-              {lease.server.host_names.map((name, index) => (
-                <li
-                  key={`${index}:${name}`}
-                  className="flex min-w-0 items-center gap-1.5 rounded-lg border border-dark-600 bg-dark-900/50 px-2.5 py-1.5 text-xs text-dark-200"
-                >
-                  <HardDrive className="h-3.5 w-3.5 shrink-0 text-accent-400" aria-hidden="true" />
-                  <span className="min-w-0 break-words">{name}</span>
-                </li>
-              ))}
-            </ul>
+            <PrivateHosts names={lease.server.host_names} />
           )}
         </div>
       )}
@@ -148,7 +157,9 @@ export function DedicatedStoreCard() {
                 type="button"
                 className="min-h-11 rounded-lg bg-accent-500 px-4 text-white disabled:opacity-50"
                 data-private-action
-                disabled={renew.isPending || data.balance_kopeks < confirmRenew.price}
+                disabled={
+                  renew.isPending || !data.eligible || data.balance_kopeks < confirmRenew.price
+                }
                 onClick={() =>
                   renew.mutate({
                     leaseId: confirmRenew.leaseId,
@@ -173,7 +184,7 @@ export function DedicatedStoreCard() {
               type="button"
               className="min-h-11 rounded-xl bg-accent-600 px-4 text-sm font-semibold text-white disabled:opacity-50"
               data-private-action
-              disabled={data.balance_kopeks < lease.renewal_price_kopeks}
+              disabled={!data.eligible || data.balance_kopeks < lease.renewal_price_kopeks}
               onClick={() => {
                 if (userId === undefined || lease.renewal_price_kopeks === null) return;
                 renew.reset();
@@ -198,26 +209,48 @@ export function DedicatedStoreCard() {
       {!occupied && (
         <>
           {!data.eligible && (
-            <p className="text-sm text-dark-400">{t('dedicatedServers.paidRequired')}</p>
+            <p className="rounded-lg border border-dark-600 px-3 py-2 text-sm text-dark-200">
+              {t('dedicatedServers.paidRequired')}
+            </p>
           )}
-          <p className="text-sm text-dark-400">
+          <p className="flex items-center gap-2 text-sm text-dark-200">
+            <Wallet className="h-4 w-4 shrink-0 text-accent-400" aria-hidden="true" />
             {t('dedicatedServers.balance', { price: money(data.balance_kopeks) })}
           </p>
           {!data.available.length && <p className="text-sm">{t('dedicatedServers.outOfStock')}</p>}
           <div className="space-y-2">
             {data.available.map((stock) => (
-              <article key={stock.id} className="space-y-2 rounded-lg border border-dark-600 p-3">
-                <h3 className="break-words font-medium">{stock.name}</h3>
-                <p className="break-words text-sm text-dark-400">{stock.host_names.join(' · ')}</p>
-                <p className="text-sm">
-                  {t('dedicatedServers.termPrice', { price: money(stock.price_kopeks) })}
-                </p>
+              <article
+                key={stock.id}
+                className="min-w-0 space-y-3 rounded-xl border border-dark-600 bg-dark-900/40 p-4"
+                data-private-offer
+              >
+                <h3 className="break-words text-xl font-semibold leading-tight">{stock.name}</h3>
+                {stock.host_names.length > 0 && (
+                  <details className="group text-sm">
+                    <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 text-accent-400 [&::-webkit-details-marker]:hidden">
+                      <HardDrive className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      {t('dedicatedServers.includedHosts')}
+                      <ChevronDown
+                        className="ml-auto h-4 w-4 shrink-0 group-open:rotate-180"
+                        aria-hidden="true"
+                      />
+                    </summary>
+                    <PrivateHosts names={stock.host_names} />
+                  </details>
+                )}
+                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 border-t border-dark-600 pt-3">
+                  <strong className="break-words text-2xl font-bold tabular-nums">
+                    {money(stock.price_kopeks)}
+                  </strong>
+                  <span className="text-sm text-dark-200">{t('dedicatedServers.termLabel')}</span>
+                </div>
                 <button
                   type="button"
                   disabled={
                     !data.eligible || data.balance_kopeks < stock.price_kopeks || purchase.isPending
                   }
-                  className="min-h-11 rounded-lg bg-accent-500 px-4 font-medium text-white disabled:opacity-50"
+                  className="min-h-11 w-full rounded-lg bg-accent-500 px-4 font-semibold text-white disabled:opacity-50 sm:w-auto"
                   data-private-action
                   onClick={() => {
                     if (userId === undefined) return;
@@ -225,8 +258,13 @@ export function DedicatedStoreCard() {
                     setCheckout({ stock, key: crypto.randomUUID(), userId });
                   }}
                 >
-                  {t('dedicatedServers.buy')}
+                  {t('dedicatedServers.buyFromBalance')}
                 </button>
+                {data.eligible && data.balance_kopeks < stock.price_kopeks && (
+                  <p className="text-sm">
+                    {t('dedicatedServers.errors.private_insufficient_balance')}
+                  </p>
+                )}
               </article>
             ))}
           </div>
@@ -240,12 +278,17 @@ export function DedicatedStoreCard() {
                 {confirm.stock.name} ·{' '}
                 {t('dedicatedServers.termPrice', { price: money(confirm.stock.price_kopeks) })}
               </p>
+              <p className="text-sm text-dark-200">{t('dedicatedServers.termNotice')}</p>
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
                   className="min-h-11 rounded-lg bg-accent-500 px-4 text-white disabled:opacity-50"
                   data-private-action
-                  disabled={purchase.isPending || !data.eligible}
+                  disabled={
+                    purchase.isPending ||
+                    !data.eligible ||
+                    data.balance_kopeks < confirm.stock.price_kopeks
+                  }
                   onClick={() =>
                     purchase.mutate({
                       server_id: confirm.stock.id,

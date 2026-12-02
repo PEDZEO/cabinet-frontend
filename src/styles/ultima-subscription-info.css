@@ -59,9 +59,17 @@ html .ultima-shell.ultima-sub-info [data-testid='ultima-traffic-top-up'] {
   color: var(--ultima-color-primary);
 }
 
-.ultima-sub-info .dedicated-store-card :is([data-private-status], [data-private-hosts] li) {
+.ultima-sub-info .dedicated-store-card :is([data-private-status], [data-private-offer]) {
   border-color: var(--ultima-sub-info-line);
   background: var(--ultima-sub-info-soft);
+}
+
+.ultima-sub-info .dedicated-store-card [data-private-paused='true'] {
+  color: #f6c776;
+}
+
+.ultima-sub-info .dedicated-store-card summary {
+  color: var(--ultima-color-primary);
 }
 
 .ultima-sub-info .dedicated-store-card [data-private-action] {
