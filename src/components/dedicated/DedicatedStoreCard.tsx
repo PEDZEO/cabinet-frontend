@@ -243,7 +243,9 @@ export function DedicatedStoreCard() {
                   <strong className="break-words text-2xl font-bold tabular-nums">
                     {money(stock.price_kopeks)}
                   </strong>
-                  <span className="text-sm text-dark-200">{t('dedicatedServers.termLabel')}</span>
+                  <span className="text-sm text-dark-200" data-private-term>
+                    {t('dedicatedServers.termLabel')}
+                  </span>
                 </div>
                 <button
                   type="button"
