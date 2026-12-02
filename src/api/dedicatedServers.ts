@@ -14,6 +14,14 @@ export interface AdminPrivateStock extends PrivateStock {
   squad_uuid: string;
   enabled: boolean;
   occupied: boolean;
+  auto_name: string;
+  display_name_override: string | null;
+}
+
+export interface PrivateHostLabel {
+  id: string;
+  source_name: string;
+  alias: string | null;
 }
 
 export interface PrivateHostOption {
@@ -76,9 +84,19 @@ export const dedicatedServersApi = {
       id?: number;
       host_ids?: string[];
       name?: string;
+      display_name_override?: string | null;
     },
   ) {
     return (await apiClient.put<AdminPrivateStock>(`${adminPath}/stock`, payload)).data;
+  },
+  async labels(stockId: number) {
+    return (await apiClient.get<PrivateHostLabel[]>(`${adminPath}/stock/${stockId}/labels`)).data;
+  },
+  async saveLabels(
+    stockId: number,
+    payload: { display_name_override: string | null; host_aliases: Record<string, string> },
+  ) {
+    await apiClient.put(`${adminPath}/stock/${stockId}/labels`, payload);
   },
 };
 
