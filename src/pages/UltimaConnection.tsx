@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ChevronRight,
   CircleHelp,
+  Copy,
   Download,
   ExternalLink,
   Info,
@@ -29,13 +30,14 @@ import { UltimaBottomNav } from '@/components/ultima/UltimaBottomNav';
 import { UltimaPortal } from '@/components/ultima/UltimaPortal';
 import {
   ULTIMA_CONNECTION_PENDING_STEP2_KEY,
-  ULTIMA_CONNECTION_PENDING_STEP3_KEY,
+  readConfirmedConnectionClient,
   readUltimaConnectionCompleted,
   readUltimaConnectionReminderHidden,
   readUltimaConnectionStep,
   writeUltimaConnectionCompleted,
   writeUltimaConnectionReminderHidden,
   writeUltimaConnectionStep,
+  type ConfirmedConnectionClient,
 } from '@/features/ultima/connectionFlow';
 import { getUltimaTopLevelTab } from '@/features/ultima/navigation';
 import {
@@ -48,6 +50,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { cn } from '@/lib/utils';
 import { useHaptic } from '@/platform';
 import { useAuthStore } from '@/store/auth';
+import { copyToClipboard } from '@/utils/clipboard';
 import type {
   AppConfig,
   LocalizedText,
@@ -347,6 +350,7 @@ export function UltimaConnection({
   const detectedPlatform = useMemo(() => detectPlatformKey(), []);
 
   const [step, setStep] = useState<Step>(1);
+  const [confirmedClient, setConfirmedClient] = useState<ConfirmedConnectionClient | null>(null);
   const [showInfo, setShowInfo] = useState(false);
   const [showFinishSuccess, setShowFinishSuccess] = useState(false);
   const [isReminderHidden, setIsReminderHidden] = useState(false);
@@ -359,7 +363,8 @@ export function UltimaConnection({
   const [selectedAppKey, setSelectedAppKey] = useState<string | null>(null);
   const [selectedInstallUrl, setSelectedInstallUrl] = useState<string | null>(null);
   const [isPickerExpanded, setIsPickerExpanded] = useState(false);
-  const [returnNoticeStep, setReturnNoticeStep] = useState<2 | 3 | null>(null);
+  const [returnNoticeStep, setReturnNoticeStep] = useState<2 | null>(null);
+  const [copyStatus, setCopyStatus] = useState<'copied' | 'failed' | null>(null);
   const stepInitRef = useRef(false);
 
   const language = i18n.resolvedLanguage || i18n.language || 'ru';
@@ -418,6 +423,20 @@ export function UltimaConnection({
     () => findSetupUrls(appConfig, language, selectedApp),
     [appConfig, language, selectedApp],
   );
+  const subscriptionUrlToCopy = (() => {
+    if (appConfig.hideLink || !selectedApp) return null;
+    const addUrl = setupUrls.addSubscriptionUrl?.trim();
+    if (appConfig.cryptoLinksEnabled !== false) {
+      if (isClientApp(selectedApp, 'incy')) {
+        return addUrl && /^incy:\/\/crypt1\/.+/i.test(addUrl) ? addUrl : null;
+      }
+      if (isClientApp(selectedApp, 'happ')) {
+        return addUrl && /^happ:\/\/crypt[1-5]\/.+/i.test(addUrl) ? addUrl : null;
+      }
+    }
+    const rawUrl = appConfig.subscriptionUrl?.trim();
+    return rawUrl && /^https?:\/\//i.test(rawUrl) ? rawUrl : null;
+  })();
 
   useEffect(() => {
     const preferred = getPreferredInstallOption(setupUrls.installOptions);
@@ -446,34 +465,36 @@ export function UltimaConnection({
     const normalized = readUltimaConnectionStep(user?.id);
     const completed = readUltimaConnectionCompleted(user?.id);
     const hidden = readUltimaConnectionReminderHidden(user?.id);
+    const client = readConfirmedConnectionClient(user?.id);
+    if (normalized === 3 && client) {
+      setActivePlatformKey(client.platform);
+      setSelectedAppKey(client.appKey);
+      setConfirmedClient(client);
+    } else {
+      setConfirmedClient(null);
+    }
     setStep(normalized);
     setIsReminderHidden(hidden);
     setShowInfo(normalized === 1 && !hidden && !completed);
   }, [user?.id]);
 
   useEffect(() => {
-    const pendingStep2Key = `${ULTIMA_CONNECTION_PENDING_STEP2_KEY}:${user?.id ?? 'guest'}`;
-    const pendingStep3Key = `${ULTIMA_CONNECTION_PENDING_STEP3_KEY}:${user?.id ?? 'guest'}`;
+    if (step !== 3 || !confirmedClient) return;
+    const apps = appConfig.platforms[confirmedClient.platform]?.apps ?? [];
+    if (apps.some((app, index) => getAppKey(app, index) === confirmedClient.appKey)) return;
+    setConfirmedClient(null);
+    setStep(2);
+  }, [appConfig.platforms, confirmedClient, step]);
 
+  useEffect(() => {
+    const pendingStep2Key = `${ULTIMA_CONNECTION_PENDING_STEP2_KEY}:${user?.id ?? 'guest'}`;
     const consumePendingState = () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       try {
-        const pendingStep3 =
-          localStorage.getItem(pendingStep3Key) === '1' ||
-          localStorage.getItem(ULTIMA_CONNECTION_PENDING_STEP3_KEY) === '1';
         const pendingStep2 =
           localStorage.getItem(pendingStep2Key) === '1' ||
           localStorage.getItem(ULTIMA_CONNECTION_PENDING_STEP2_KEY) === '1';
 
-        if (pendingStep3) {
-          localStorage.removeItem(pendingStep3Key);
-          localStorage.removeItem(ULTIMA_CONNECTION_PENDING_STEP3_KEY);
-          onRefreshAppConfig?.();
-          setStep(3);
-          setIsPickerExpanded(false);
-          setReturnNoticeStep(3);
-          return;
-        }
         if (pendingStep2) {
           localStorage.removeItem(pendingStep2Key);
           localStorage.removeItem(ULTIMA_CONNECTION_PENDING_STEP2_KEY);
@@ -497,8 +518,8 @@ export function UltimaConnection({
   }, [onRefreshAppConfig, user?.id]);
 
   useEffect(() => {
-    writeUltimaConnectionStep(user?.id, step);
-  }, [step, user?.id]);
+    writeUltimaConnectionStep(user?.id, step, confirmedClient);
+  }, [confirmedClient, step, user?.id]);
 
   useEffect(() => {
     if (!canPermanentlyHideReminder && isReminderHidden) {
@@ -585,22 +606,36 @@ export function UltimaConnection({
 
   const handlePlatformChange = (platformKey: string) => {
     haptic.selection();
+    setCopyStatus(null);
     setActivePlatformKey(platformKey);
     const apps = appConfig.platforms[platformKey]?.apps ?? [];
     const featuredIndex = apps.findIndex((app) => app.featured || app.isFeatured);
     const nextIndex = featuredIndex >= 0 ? featuredIndex : 0;
-    setSelectedAppKey(apps[nextIndex] ? getAppKey(apps[nextIndex], nextIndex) : null);
+    const nextAppKey = apps[nextIndex] ? getAppKey(apps[nextIndex], nextIndex) : null;
+    setSelectedAppKey(nextAppKey);
+    if (step === 3 && (platformKey !== activePlatformKey || nextAppKey !== selectedAppKey)) {
+      writeUltimaConnectionCompleted(user?.id, false);
+      setConfirmedClient(null);
+      setStep(2);
+    }
   };
 
   const handleAppChange = (appKey: string) => {
     haptic.selection();
+    setCopyStatus(null);
     setSelectedAppKey(appKey);
+    if (step === 3 && appKey !== selectedAppKey) {
+      writeUltimaConnectionCompleted(user?.id, false);
+      setConfirmedClient(null);
+      setStep(2);
+    }
   };
 
   const goToStep = (nextStep: Step) => {
     if (nextStep > step) return;
     if (nextStep < 3) writeUltimaConnectionCompleted(user?.id, false);
     setReturnNoticeStep(null);
+    setCopyStatus(null);
     setIsPickerExpanded(nextStep === 1);
     setStep(nextStep);
   };
@@ -648,23 +683,31 @@ export function UltimaConnection({
       app: selectedApp?.name ?? null,
       step,
     });
-    try {
-      localStorage.setItem(`${ULTIMA_CONNECTION_PENDING_STEP3_KEY}:${user?.id ?? 'guest'}`, '1');
-      localStorage.setItem(ULTIMA_CONNECTION_PENDING_STEP3_KEY, '1');
-    } catch {
-      // localStorage may be unavailable in a restricted webview.
-    }
     onOpenDeepLink(setupUrls.addSubscriptionUrl);
   };
 
+  const copySubscriptionLink = async () => {
+    if (!subscriptionUrlToCopy) return;
+    haptic.impact('light');
+    try {
+      await copyToClipboard(subscriptionUrlToCopy);
+      setCopyStatus('copied');
+    } catch {
+      setCopyStatus('failed');
+    }
+  };
+
   const confirmSubscriptionAdded = () => {
+    if (!activePlatformKey || !selectedAppKey) return;
     writeUltimaConnectionCompleted(user?.id, false);
     trackAnalyticsEvent('ultima_connection_subscription_confirmed', {
       platform: activePlatformKey,
       app: selectedApp?.name ?? null,
     });
     setReturnNoticeStep(null);
+    setCopyStatus(null);
     setIsPickerExpanded(false);
+    setConfirmedClient({ platform: activePlatformKey, appKey: selectedAppKey });
     setStep(3);
   };
 
@@ -913,20 +956,12 @@ export function UltimaConnection({
         <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" strokeWidth={1.8} />
         <div className="min-w-0">
           <div className="text-[13px] font-semibold">
-            {returnNoticeStep === 2
-              ? t('subscription.connection.appOpenedTitle', { defaultValue: 'Приложение открыто' })
-              : t('subscription.connection.subscriptionAddedTitle', {
-                  defaultValue: 'Подписка передана',
-                })}
+            {t('subscription.connection.appOpenedTitle', { defaultValue: 'Приложение открыто' })}
           </div>
           <div className="mt-0.5 text-[13px] leading-relaxed text-emerald-50/[0.66]">
-            {returnNoticeStep === 2
-              ? t('subscription.connection.appOpenedDesc', {
-                  defaultValue: 'Если установка завершена, переходите к добавлению подписки.',
-                })
-              : t('subscription.connection.subscriptionAddedDesc', {
-                  defaultValue: 'Осталось включить VPN и проверить подключение.',
-                })}
+            {t('subscription.connection.appOpenedDesc', {
+              defaultValue: 'Если установка завершена, переходите к добавлению подписки.',
+            })}
           </div>
         </div>
       </div>
@@ -1140,6 +1175,27 @@ export function UltimaConnection({
                 defaultValue: 'Для выбранного приложения действие пока не настроено.',
               })}
             </p>
+          ) : null}
+
+          {step === 2 && subscriptionUrlToCopy ? (
+            <>
+              <button
+                type="button"
+                data-testid="ultima-connection-copy-link"
+                onClick={() => void copySubscriptionLink()}
+                className="ultima-btn-pill ultima-btn-secondary mt-2.5 flex min-h-[44px] w-full items-center justify-center gap-2 px-4 py-2.5 text-[13px] font-semibold"
+              >
+                <Copy className="h-4 w-4" strokeWidth={1.8} />
+                {t('subscription.connection.copyLink')}
+              </button>
+              {copyStatus ? (
+                <p className="mt-2 text-center text-[13px] text-white/70" role="status">
+                  {copyStatus === 'copied'
+                    ? t('subscription.connection.linkCopied')
+                    : t('subscription.connection.copyLinkFailed')}
+                </p>
+              ) : null}
+            </>
           ) : null}
 
           {step === 1 ? (
